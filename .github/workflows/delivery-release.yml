@@ -68,6 +68,19 @@ jobs:
           if [ "$GOOS" = windows ]; then suffix=.exe; fi
           go mod verify
           go build -trimpath -ldflags="-s -w -X main.version=$version" -o "../dist/chutoro-delivery-$version-$GOOS-$GOARCH$suffix" .
+      - name: Verify embedded shortcuts before advertising support
+        if: matrix.os == 'linux' && matrix.arch == 'amd64'
+        shell: bash
+        run: |
+          set -euo pipefail
+          export HOME="$(mktemp -d)"
+          binary="dist/chutoro-delivery-${GITHUB_REF_NAME#delivery-v}-linux-amd64"
+          digest="$(sha256sum "$binary" | cut -d' ' -f1)"
+          "$binary" install-ui --host codex --sha256 "$digest"
+          test -f "$HOME/.agents/skills/chutoro/SKILL.md"
+          test ! -e "$HOME/.claude"
+          "$binary" install-ui --host claude --sha256 "$digest"
+          test -f "$HOME/.claude/skills/chutoro/SKILL.md"
       - name: Sign build provenance with GitHub OIDC
         uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4
         with:
@@ -100,5 +113,5 @@ jobs:
         run: |
           set -euo pipefail
           python3 -m unittest discover -s scripts -p 'test_*.py'
-          python3 scripts/release_manifest.py "${GITHUB_REF_NAME#delivery-v}" dist
+          python3 scripts/release_manifest.py --shortcuts "${GITHUB_REF_NAME#delivery-v}" dist
           gh release create "$GITHUB_REF_NAME" dist/* --verify-tag --draft --title "Chutoro delivery ${GITHUB_REF_NAME#delivery-v}" --generate-notes

@@ -7,7 +7,7 @@ from pathlib import Path
 import re
 
 
-def build_manifest(version, directory):
+def build_manifest(version, directory, *, shortcuts=False):
     if not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", version):
         raise ValueError("version must be MAJOR.MINOR.PATCH")
     names = {
@@ -27,15 +27,19 @@ def build_manifest(version, directory):
             for chunk in iter(lambda: source.read(1024 * 1024), b""):
                 digest.update(chunk)
         hashes[name] = digest.hexdigest()
-    return {"version": version, "sha256": hashes}
+    manifest = {"version": version, "sha256": hashes}
+    if shortcuts:
+        manifest["shortcuts"] = True
+    return manifest
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("version")
     parser.add_argument("directory", type=Path)
+    parser.add_argument("--shortcuts", action="store_true", help="Mark a build verified to install both shortcuts")
     args = parser.parse_args()
-    manifest = build_manifest(args.version, args.directory)
+    manifest = build_manifest(args.version, args.directory, shortcuts=args.shortcuts)
     (args.directory / "release-manifest.json").write_text(json.dumps(manifest, sort_keys=True) + "\n")
     (args.directory / "SHA256SUMS").write_text("".join(
         f"{digest}  {name}\n" for name, digest in manifest["sha256"].items()))

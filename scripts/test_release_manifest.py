@@ -23,6 +23,10 @@ class ManifestTests(unittest.TestCase):
         for name, digest in manifest["sha256"].items():
             self.assertEqual(digest, hashlib.sha256(name.encode()).hexdigest())
 
+    def test_shortcuts_require_explicit_opt_in(self):
+        self.assertNotIn("shortcuts", build_manifest("1.2.3", self.directory))
+        self.assertTrue(build_manifest("1.2.3", self.directory, shortcuts=True)["shortcuts"])
+
     def test_missing_artifact_rejected(self):
         next(self.directory.iterdir()).unlink()
         with self.assertRaises(ValueError):
